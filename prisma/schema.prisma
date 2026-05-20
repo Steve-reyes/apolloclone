@@ -1,0 +1,133 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Lead {
+  id        Int      @id @default(autoincrement())
+  name      String
+  phone     String?
+  email     String?
+  website   String?
+  address   String?
+  city      String?
+  state     String?
+  category  String?
+  source    String
+  sourceUrl String?
+  rating    Float?
+  reviewsCount Int?
+  status    String   @default("new")
+  notes     String?
+  scrapedAt DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  tags      LeadTag[]
+  deals     Deal[]
+  campaignLeads CampaignLead[]
+}
+
+model Tag {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  color String @default("#6366f1")
+
+  leads LeadTag[]
+}
+
+model LeadTag {
+  leadId Int
+  tagId  Int
+  lead   Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  tag    Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([leadId, tagId])
+}
+
+model Pipeline {
+  id     Int     @id @default(autoincrement())
+  name   String
+
+  stages Stage[]
+  deals  Deal[]
+}
+
+model Stage {
+  id         Int    @id @default(autoincrement())
+  pipelineId Int
+  name       String
+  order      Int
+
+  pipeline Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  deals    Deal[]
+
+  @@unique([pipelineId, order])
+}
+
+model Deal {
+  id               Int      @id @default(autoincrement())
+  leadId           Int
+  pipelineId       Int
+  stageId          Int
+  value            Float    @default(0)
+  notes            String?
+  expectedCloseDate DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  lead     Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  pipeline Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  stage    Stage    @relation(fields: [stageId], references: [id])
+}
+
+model Sequence {
+  id        Int      @id @default(autoincrement())
+  name      String
+  createdAt DateTime @default(now())
+
+  steps    SequenceStep[]
+  campaigns Campaign[]
+}
+
+model SequenceStep {
+  id         Int    @id @default(autoincrement())
+  sequenceId Int
+  order      Int
+  subject    String
+  body       String
+  delayDays  Int    @default(1)
+
+  sequence Sequence @relation(fields: [sequenceId], references: [id], onDelete: Cascade)
+
+  @@unique([sequenceId, order])
+}
+
+model Campaign {
+  id         Int      @id @default(autoincrement())
+  sequenceId Int
+  name       String
+  status     String   @default("active")
+  createdAt  DateTime @default(now())
+
+  sequence Sequence       @relation(fields: [sequenceId], references: [id], onDelete: Cascade)
+  leads    CampaignLead[]
+}
+
+model CampaignLead {
+  id         Int      @id @default(autoincrement())
+  campaignId Int
+  leadId     Int
+  status     String   @default("pending")
+  sentAt     DateTime?
+  openedAt   DateTime?
+  repliedAt  DateTime?
+  bouncedAt  DateTime?
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  lead     Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, leadId])
+}
